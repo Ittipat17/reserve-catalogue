@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catalogue สินค้า Reserve</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Tahoma, sans-serif; margin: 0; padding: 24px; background: #fff; color: #111827; }
+    .toolbar { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+    h1 { margin:0 0 4px; font-size:22px; }
+    .summary { font-size:13px; color:#4b5563; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; }
+    button { border:1px solid #d1d5db; background:#fff; border-radius:8px; padding:8px 12px; cursor:pointer; font-size:13px; }
+    button.primary { background:#111827; color:#fff; border-color:#111827; }
+    button.danger { color:#b91c1c; border-color:#fecaca; }
+    input, textarea, select { width:100%; border:1px solid #d1d5db; border-radius:8px; padding:8px 10px; font-size:14px; }
+    textarea { resize:vertical; }
+    .search { margin-bottom:16px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(185px, 1fr)); gap:12px; }
+    .card { border:1px solid #d9d9d9; border-radius:10px; overflow:hidden; background:#fff; display:flex; flex-direction:column; break-inside:avoid; page-break-inside:avoid; }
+    .image-box { height:155px; border-bottom:1px solid #e5e7eb; display:flex; align-items:center; justify-content:center; background:#f9fafb; color:#6b7280; font-size:12px; text-align:center; overflow:hidden; }
+    .image-box img { width:100%; height:100%; object-fit:cover; display:block; background:#fff; }
+    .body { padding:10px 12px; display:flex; flex-direction:column; gap:5px; flex:1; }
+    .code { font-size:10px; color:#6b7280; word-break:break-word; letter-spacing:.03em; }
+    .name { font-size:13px; font-weight:700; line-height:1.45; min-height:42px; word-break:break-word; }
+    .meta { border-top:1px solid #e5e7eb; padding-top:8px; margin-top:4px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .qty { display:flex; align-items:baseline; gap:3px; }
+    .qty b { font-size:15px; }
+    .qty span { font-size:11px; color:#4b5563; }
+    .price { font-size:18px; font-weight:800; white-space:nowrap; }
+    .card-actions { display:flex; gap:6px; margin-top:5px; }
+    .card-actions button { flex:1; padding:5px 8px; font-size:12px; }
+    .empty { text-align:center; color:#6b7280; padding:60px 0; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; padding:16px; z-index:99; }
+    .modal { width:100%; max-width:500px; background:#fff; border-radius:12px; padding:20px; max-height:90vh; overflow:auto; }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+    .modal h2 { margin:0; font-size:18px; }
+    .form-grid { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:10px; }
+    label { display:block; font-size:12px; color:#4b5563; margin-bottom:5px; }
+    .field { margin-bottom:12px; }
+    .preview { width:100%; height:120px; object-fit:cover; border:1px solid #e5e7eb; border-radius:8px; margin-bottom:8px; background:#fff; display:none; }
+    @media print {
+      @page { size:A4; margin:10mm; }
+      body { padding:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .no-print, button, input.searchInput { display:none !important; }
+      .toolbar { display:block; margin-bottom:12px; }
+      h1 { font-size:20px; }
+      .summary { font-size:12px; }
+      .grid { grid-template-columns:repeat(3, 1fr); gap:11px; }
+      .card { border:1px solid #d9d9d9; border-radius:8px; min-height:260px; }
+      .image-box { height:115px; }
+      .name { font-size:12px; }
+      .price { font-size:18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <h1>Catalogue สินค้า Reserve</h1>
+      <div class="summary" id="summary">0 รายการ · 0 ชิ้น · มูลค่ารวม ฿0</div>
+    </div>
+    <div class="actions no-print">
+      <input type="file" id="csvInput" accept=".csv" style="display:none" />
+      <input type="file" id="jsonInput" accept=".json" style="display:none" />
+      <button onclick="document.getElementById('csvInput').click()">Import / Update CSV</button>
+      <button onclick="exportData()">Export Data</button>
+      <button onclick="document.getElementById('jsonInput').click()">Import Data</button>
+      <button onclick="window.print()">Print / PDF</button>
+      <button class="primary" onclick="openModal()">เพิ่มรายการ</button>
+      <button class="danger" onclick="clearAll()">ล้างข้อมูลทั้งหมด</button>
+    </div>
+  </div>
+
+  <div class="search no-print">
+    <input class="searchInput" id="searchInput" placeholder="ค้นหารหัสหรือชื่อสินค้า..." />
+    <div style="font-size:12px;color:#6b7280;margin-top:6px;">Import / Update CSV จะอัปเดตรายการเดิมด้วยรหัสสินค้าเดิม และเก็บรูปเดิมไว้ ไม่ลบรูปภาพ</div>
+  </div>
+
+  <div id="grid" class="grid"></div>
+  <div id="empty" class="empty" style="display:none">ไม่พบรายการสินค้า</div>
+
+  <div id="modalBackdrop" class="modal-backdrop" onclick="if(event.target.id==='modalBackdrop') closeModal()">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modalTitle">เพิ่มรายการ</h2>
+        <button onclick="closeModal()">ปิด</button>
+      </div>
+
+      <input type="hidden" id="itemId" />
+
+      <div class="field">
+        <label>รหัสสินค้า *</label>
+        <input id="code" placeholder="เช่น 5-D-A011-3130-46ZZZZ" />
+      </div>
+
+      <div class="field">
+        <label>ชื่อ/รายละเอียดสินค้า *</label>
+        <textarea id="name" rows="2" placeholder="ชื่อสินค้า / รายละเอียด"></textarea>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>จำนวน</label>
+          <input id="qty" type="number" min="1" />
+        </div>
+        <div class="field">
+          <label>หน่วย</label>
+          <select id="unit">
+            <option>ชิ้น</option><option>EA</option><option>โหล</option><option>แพ็ค</option><option>ชุด</option><option>คู่</option><option>กล่อง</option><option>ม้วน</option><option>อัน</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>ราคา</label>
+          <input id="price" type="number" min="0" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>รูปภาพสินค้า</label>
+        <img id="preview" class="preview" />
+        <input type="file" id="imageInput" accept="image/*" />
+      </div>
+
+      <div class="actions">
+        <button onclick="closeModal()">ยกเลิก</button>
+        <button class="primary" onclick="saveItem()">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const STORAGE_KEY = "reserve-catalogue-items-html-v2";
+let items = [
+  { id:"1", code:"5-D-A011-3130-46ZZZZ", name:"PA01-AH60/MW-EBONY ESPEN/ไม่มีมือจับ", qty:1, unit:"ชิ้น", price:300, image:null },
+  { id:"2", code:"5-D-B021-0205-390109", name:"PB02-BF60/D60-BISCUIT/ANODIZE SILVER", qty:1, unit:"ชิ้น", price:400, image:null }
+];
+
+function load(){ const s=localStorage.getItem(STORAGE_KEY); if(s){ try{items=JSON.parse(s)}catch(e){} } render(); }
+function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+function fmt(n){ return Number(n||0).toLocaleString("th-TH"); }
+function esc(t){ return String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c])); }
+function filtered(){ const q=document.getElementById("searchInput").value.trim().toLowerCase(); return q ? items.filter(i=>String(i.code).toLowerCase().includes(q)||String(i.name).toLowerCase().includes(q)) : items; }
+
+function render(){
+  const arr=filtered();
+  const tq=arr.reduce((s,i)=>s+Number(i.qty||0),0);
+  const tv=arr.reduce((s,i)=>s+Number(i.qty||0)*Number(i.price||0),0);
+  document.getElementById("summary").textContent=`${arr.length} รายการ · ${fmt(tq)} ชิ้น · มูลค่ารวม ฿${fmt(tv)}`;
+  document.getElementById("empty").style.display=arr.length?"none":"block";
+  document.getElementById("grid").innerHTML=arr.map(i=>`
+    <div class="card">
+      <div class="image-box">${i.image?`<img src="${i.image}" alt="${esc(i.name)}" />`:"ไม่มีรูปภาพ"}</div>
+      <div class="body">
+        <div class="code">${esc(i.code)}</div>
+        <div class="name">${esc(i.name)}</div>
+        <div class="meta">
+          <div class="qty"><b>${fmt(i.qty)}</b><span>${esc(i.unit||"ชิ้น")}</span></div>
+          <div class="price">฿${fmt(i.price)}</div>
+        </div>
+        <div class="card-actions no-print">
+          <button onclick="editItem('${i.id}')">แก้ไข</button>
+          <button class="danger" onclick="deleteItem('${i.id}')">ลบ</button>
+        </div>
+      </div>
+    </div>`).join("");
+}
+
+function openModal(item=null){
+  document.getElementById("modalBackdrop").style.display="flex";
+  document.getElementById("modalTitle").textContent=item?"แก้ไขรายการ":"เพิ่มรายการ";
+  document.getElementById("itemId").value=item?.id||"";
+  document.getElementById("code").value=item?.code||"";
+  document.getElementById("name").value=item?.name||"";
+  document.getElementById("qty").value=item?.qty||1;
+  document.getElementById("unit").value=item?.unit||"ชิ้น";
+  document.getElementById("price").value=item?.price||0;
+  const p=document.getElementById("preview");
+  p.src=item?.image||"";
+  p.style.display=item?.image?"block":"none";
+  document.getElementById("imageInput").value="";
+}
+function closeModal(){ document.getElementById("modalBackdrop").style.display="none"; }
+function editItem(id){ const item=items.find(i=>i.id===id); if(item) openModal(item); }
+function saveItem(){
+  const id=document.getElementById("itemId").value||String(Date.now());
+  const old=items.find(i=>i.id===id);
+  const p=document.getElementById("preview");
+  const item={
+    id,
+    code:document.getElementById("code").value.trim(),
+    name:document.getElementById("name").value.trim(),
+    qty:Number(document.getElementById("qty").value||1),
+    unit:document.getElementById("unit").value||"ชิ้น",
+    price:Number(document.getElementById("price").value||0),
+    image:(p.style.display==="block" && p.src) ? p.src : (old?.image || null)
+  };
+  if(!item.code||!item.name){ alert("กรุณากรอกรหัสสินค้าและชื่อสินค้า"); return; }
+  const idx=items.findIndex(i=>i.id===id);
+  if(idx>=0) items[idx]=item; else items.push(item);
+  persist(); closeModal(); render();
+}
+function deleteItem(id){ if(!confirm("ลบรายการนี้?")) return; items=items.filter(i=>i.id!==id); persist(); render(); }
+function clearAll(){ if(!confirm("ล้างข้อมูลทั้งหมด?")) return; items=[]; persist(); render(); }
+
+document.getElementById("imageInput").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader(); r.onload=ev=>{ const p=document.getElementById("preview"); p.src=ev.target.result; p.style.display="block"; }; r.readAsDataURL(f);
+});
+
+function parseCSV(text){
+  const rows=[]; let row=[], cell="", q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i], n=text[i+1];
+    if(c=='"'&&q&&n=='"'){ cell+='"'; i++; }
+    else if(c=='"'){ q=!q; }
+    else if(c==","&&!q){ row.push(cell); cell=""; }
+    else if((c=="\n"||c=="\r")&&!q){ if(c=="\r"&&n=="\n") i++; row.push(cell); if(row.some(v=>v.trim()!=="")) rows.push(row); row=[]; cell=""; }
+    else cell+=c;
+  }
+  row.push(cell); if(row.some(v=>v.trim()!=="")) rows.push(row);
+  return rows;
+}
+
+document.getElementById("csvInput").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    const rows=parseCSV(ev.target.result);
+    if(rows.length<2){ alert("ไม่พบข้อมูลใน CSV"); return; }
+
+    const incoming=rows.slice(1).map((r,idx)=>({
+      id:String(Date.now()+idx),
+      code:(r[0]||"").trim(),
+      name:(r[1]||"").trim(),
+      qty:Number((r[2]||"1").replace(/,/g,""))||1,
+      unit:(r[3]||"ชิ้น").trim()||"ชิ้น",
+      price:Number((r[4]||"0").replace(/,/g,""))||0,
+      image:null
+    })).filter(i=>i.code||i.name);
+
+    let added = 0;
+    let updated = 0;
+
+    incoming.forEach(row => {
+      const existingIndex = items.findIndex(i => String(i.code).trim().toLowerCase() === String(row.code).trim().toLowerCase());
+
+      if (existingIndex >= 0) {
+        const old = items[existingIndex];
+
+        items[existingIndex] = {
+          ...old,
+          code: row.code || old.code,
+          name: row.name || old.name,
+          qty: row.qty || old.qty,
+          unit: row.unit || old.unit || "ชิ้น",
+          price: Number.isFinite(row.price) ? row.price : old.price,
+          image: old.image || null
+        };
+
+        updated++;
+      } else {
+        items.push(row);
+        added++;
+      }
+    });
+
+    persist();
+    render();
+    alert(`Import / Update สำเร็จ\nเพิ่มใหม่ ${added} รายการ\nอัปเดตเดิม ${updated} รายการ\nรูปภาพเดิมถูกเก็บไว้`);
+  };
+  r.readAsText(f,"UTF-8"); e.target.value="";
+});
+
+function exportData(){
+  const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),items},null,2)],{type:"application/json;charset=utf-8"});
+  const url=URL.createObjectURL(blob); const a=document.createElement("a");
+  a.href=url; a.download=`reserve_catalogue_data_${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+document.getElementById("jsonInput").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const data=JSON.parse(ev.target.result); const imported=Array.isArray(data)?data:data.items;
+      if(!Array.isArray(imported)){ alert("ไฟล์ Data ไม่ถูกต้อง"); return; }
+      if(!confirm(`นำเข้าข้อมูล ${imported.length} รายการ? ข้อมูลเดิมจะถูกแทนที่`)) return;
+      items=imported; persist(); render(); alert(`Import Data สำเร็จ ${items.length} รายการ`);
+    }catch(err){ alert("อ่านไฟล์ Data ไม่ได้"); }
+  };
+  r.readAsText(f,"UTF-8"); e.target.value="";
+});
+
+document.getElementById("searchInput").addEventListener("input", render);
+load();
+</script>
+</body>
+</html>
